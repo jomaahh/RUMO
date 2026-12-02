@@ -4,7 +4,7 @@
 
 const CFG = {
   owner: "jomaahh",
-  repo: "rumo-dados",
+  repo: "Rumo-dados",
   file: "data.json",
   branch: "main",
   calendar: "cal.ics"
@@ -58,6 +58,7 @@ async function fetchRemote() {
   const r = await gh(CFG.file);
   if (r.status === 401) throw Object.assign(new Error("token"), { code: 401 });
   if (r.status === 404) throw Object.assign(new Error("404"), { code: 404 });
+  if (r.status === 403) throw Object.assign(new Error("403"), { code: 403 });
   if (!r.ok) throw new Error("http " + r.status);
   const j = await r.json();
   return { data: normalize(JSON.parse(b64decode(j.content))), sha: j.sha };
@@ -419,7 +420,7 @@ function showSetup(again) {
   if (!isStandalone() && !again) {
     S.appendChild(el("p", "", "Antes de tudo, instale o app no iPhone: toque em Compartilhar (o quadrado com a seta) e depois em \"Adicionar à Tela de Início\". Depois abra o Rumo pelo ícone novo e continue de lá."));
   }
-  S.appendChild(el("p", "", "Cole aqui o token do GitHub que você criou. Ele fica guardado só neste aparelho e deixa o app ler e salvar suas tarefas no repositório privado rumo-dados."));
+  S.appendChild(el("p", "", "Cole aqui o token do GitHub que você criou. Ele fica guardado só neste aparelho e deixa o app ler e salvar suas tarefas no repositório privado Rumo-dados."));
   const inp = el("input", "field"); inp.type = "password"; inp.placeholder = "github_pat_…"; inp.autocomplete = "off"; inp.autocapitalize = "off"; inp.spellcheck = false; S.appendChild(inp);
   const go = el("button", "btn", "Entrar"); S.appendChild(go);
   const msg = el("p", ""); msg.style.marginTop = "12px"; S.appendChild(msg);
@@ -431,7 +432,7 @@ function showSetup(again) {
       store.set("token", v); remote = got.data; sha = got.sha; store.set("cache", remote); store.set("sha", sha);
       start();
     } catch (e) {
-      msg.textContent = e.code === 401 ? "Esse token não funcionou. Confira se copiou inteiro." : e.code === 404 ? "O token entrou, mas não tem acesso ao repositório rumo-dados. Confira o passo de \"Repository access\"." : "Não consegui conectar. Tem internet?";
+      msg.textContent = e.code === 401 ? "Esse token não funcionou. Confira se copiou inteiro." : e.code === 404 ? "O token entrou, mas não enxerga o repositório Rumo-dados. Na criação do token, em Repository access, escolha Only select repositories → Rumo-dados." : e.code === 403 ? "O token enxerga o Rumo-dados, mas falta a permissão Contents: Read and write." : "Não consegui conectar. Tem internet?";
       go.disabled = false;
     }
   };

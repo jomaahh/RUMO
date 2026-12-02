@@ -2,7 +2,7 @@
 // Mostra o progresso de hoje e as próximas tarefas. Toque no widget pra abrir o app.
 // Na primeira vez, rode este script dentro do Scriptable: ele pede o token do GitHub e guarda no Keychain do iPhone.
 
-const OWNER = "jomaahh", REPO = "rumo-dados", FILE = "data.json";
+const OWNER = "jomaahh", REPO = "Rumo-dados", FILE = "data.json";
 const APP_URL = "https://jomaahh.github.io/RUMO/";
 const KEY = "rumo_github_token";
 
