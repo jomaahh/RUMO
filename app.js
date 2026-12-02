@@ -7,7 +7,6 @@ const CFG = {
   repo: "rumo-dados",
   file: "data.json",
   branch: "main",
-  vapid: "BGwggwn9MMosogW-jaTDgbeXZeO5rdJDgH53wI6k9RKC188GNi-B6mQ-NiZ7_1P_wjd-vA9IW8H0Gn44wrNa7U4",
   calendar: "cal.ics"
 };
 const API = `https://api.github.com/repos/${CFG.owner}/${CFG.repo}/contents/`;
@@ -94,6 +93,7 @@ function applyOp(d, op) {
     case "set": if (t) Object.assign(t, op.fields); break;
     case "del": d.tasks = d.tasks.filter(x => x.id !== op.id); break;
     case "push": d.push = d.push.filter(p => p.endpoint !== op.sub.endpoint); d.push.push(op.sub); break;
+    case "cfg": d.settings = Object.assign({}, d.settings, op.fields); break;
     case "unpush": d.push = d.push.filter(p => p.endpoint !== op.endpoint); break;
   }
   return d;
@@ -346,10 +346,12 @@ async function currentSub() {
 async function enablePush() {
   if (!isStandalone()) { toast("Primeiro instale: Compartilhar → Adicionar à Tela de Início"); return false; }
   if (!("PushManager" in window)) { toast("Este iPhone precisa do iOS 16.4 ou mais novo"); return false; }
+  const vapid = view && view.settings && view.settings.vapid;
+  if (!vapid) { setupKeys(); return false; }
   const perm = await Notification.requestPermission();
   if (perm !== "granted") { toast("Avisos bloqueados. Libere em Ajustes do iPhone → Notificações → Rumo"); return false; }
   const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(CFG.vapid) });
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(vapid) });
   const j = sub.toJSON();
   commit({ t: "push", sub: { endpoint: j.endpoint, keys: j.keys, device: /iPhone/.test(navigator.userAgent) ? "iPhone" : "outro", criado: new Date().toISOString() } }, "ativou avisos");
   return true;
@@ -358,6 +360,35 @@ async function disablePush() {
   const sub = await currentSub(); if (!sub) return;
   commit({ t: "unpush", endpoint: sub.endpoint }, "desativou avisos");
   await sub.unsubscribe().catch(() => {});
+}
+
+/* Configuração única dos avisos: cria as chaves aqui no aparelho.
+   A pública vai pro data.json; a privada o João cola como segredo no GitHub (ninguém mais vê). */
+function b64url(bytes) { return bytesToB64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+async function setupKeys() {
+  const { s, close } = sheet("Configurar avisos (só uma vez)");
+  s.appendChild(el("p", "help", "Vou criar as chaves dos avisos aqui no seu iPhone. A chave pública eu salvo sozinho. A privada você copia e cola no GitHub, assim só o seu repositório consegue te mandar aviso."));
+  const go = el("button", "btn", "Criar chaves"); go.style.width = "100%"; go.style.marginTop = "14px"; s.appendChild(go);
+  go.onclick = async () => {
+    go.disabled = true;
+    try {
+      const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+      const pubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
+      const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+      commit({ t: "cfg", fields: { vapid: b64url(pubRaw) } }, "chave pública dos avisos");
+      go.remove();
+      const steps = el("ol", "help");
+      ["Toque em Copiar aqui embaixo.", "Toque em \"Abrir GitHub\". Em Name escreva VAPID_PRIVATE_KEY. Em Secret cole o que copiou. Toque em Add secret.", "Volte pro Rumo, abra Ajustes e toque em Ligar nos avisos."].forEach(t => steps.appendChild(el("li", "", t)));
+      steps.style.paddingLeft = "20px"; steps.style.margin = "12px 0"; s.appendChild(steps);
+      const key = el("input", "field mono"); key.readOnly = true; key.value = jwk.d; s.appendChild(key);
+      const row = el("div", "row");
+      const cp = el("button", "btn", "Copiar");
+      cp.onclick = async () => { try { await navigator.clipboard.writeText(jwk.d); toast("Copiado"); } catch (e) { key.select(); toast("Segure no campo e copie"); } };
+      const gh = el("a", "btn ghost", "Abrir GitHub"); gh.href = `https://github.com/${CFG.owner}/${CFG.repo}/settings/secrets/actions/new`; gh.target = "_blank"; gh.rel = "noopener";
+      row.append(cp, gh); s.appendChild(row);
+      const ok = el("button", "btn ghost", "Já colei"); ok.style.width = "100%"; ok.style.marginTop = "8px"; ok.onclick = close; s.appendChild(ok);
+    } catch (e) { toast("Não consegui criar as chaves"); go.disabled = false; }
+  };
 }
 
 function openSettings() {
